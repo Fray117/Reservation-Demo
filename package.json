@@ -1,0 +1,26 @@
+{
+	"name": "reservations",
+	"version": "1.0.0",
+	"description": "",
+	"main": "index.js",
+	"scripts": {
+		"dev": "pnpm -r --parallel dev",
+		"dev:api": "pnpm --filter api start:dev",
+		"dev:stripe": "stripe listen --forward-to localhost:3001/api/webhooks/stripe",
+		"dev:web": "pnpm --filter web dev",
+		"db:push": "pnpm --filter api exec prisma db push",
+		"db:seed": "pnpm --filter api db:seed",
+		"db:studio": "pnpm --filter api exec prisma studio"
+	},
+	"keywords": [],
+	"author": "",
+	"license": "ISC",
+	"devEngines": {
+		"packageManager": {
+			"name": "pnpm",
+			"version": "11.1.2",
+			"onFail": "download"
+		}
+	},
+	"type": "module"
+}
