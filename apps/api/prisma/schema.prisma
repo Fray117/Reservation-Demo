@@ -1,0 +1,120 @@
+// Prisma schema. BetterAuth core models (User, Session, Account, Verification)
+// follow BetterAuth's expected shape; product models follow CLAUDE.md.
+
+generator client {
+    provider = "prisma-client-js"
+}
+
+datasource db {
+    provider = "postgresql"
+    url      = env("DATABASE_URL")
+}
+
+// -------- BetterAuth core (do not extend Session/Account/Verification) --------
+
+model User {
+    id            String   @id
+    email         String   @unique
+    emailVerified Boolean  @default(false)
+    name          String?
+    createdAt     DateTime @default(now())
+    updatedAt     DateTime @updatedAt
+
+    sessions     Session[]
+    accounts     Account[]
+    reservations Reservation[]
+}
+
+model Session {
+    id        String   @id
+    userId    String
+    token     String   @unique
+    expiresAt DateTime
+    ipAddress String?
+    userAgent String?
+    createdAt DateTime @default(now())
+    updatedAt DateTime @updatedAt
+
+    user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Account {
+    id                    String    @id
+    userId                String
+    accountId             String
+    providerId            String
+    accessToken           String?
+    refreshToken          String?
+    accessTokenExpiresAt  DateTime?
+    refreshTokenExpiresAt DateTime?
+    scope                 String?
+    idToken               String?
+    password              String?
+    createdAt             DateTime  @default(now())
+    updatedAt             DateTime  @updatedAt
+
+    user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+    @@unique([providerId, accountId])
+}
+
+model Verification {
+    id         String   @id
+    identifier String
+    value      String
+    expiresAt  DateTime
+    createdAt  DateTime @default(now())
+    updatedAt  DateTime @updatedAt
+}
+
+// -------- Product domain --------
+
+enum SeatStatus {
+    available
+    pending
+    reserved
+}
+
+model Seat {
+    id        String     @id @default(cuid())
+    label     String     @unique
+    status    SeatStatus @default(available)
+    heldBy    String?
+    heldUntil DateTime?  @db.Timestamptz(3)
+    updatedAt DateTime   @updatedAt
+
+    reservations Reservation[]
+}
+
+enum ReservationStatus {
+    pending
+    confirmed
+    refunded
+    cancelled
+}
+
+model Reservation {
+    id                  String            @id @default(cuid())
+    seatId              String
+    userId              String
+    stripeSessionId     String            @unique
+    stripePaymentIntent String?
+    status              ReservationStatus @default(pending)
+    needsManualReview   Boolean           @default(false)
+    createdAt           DateTime          @default(now())
+    confirmedAt         DateTime?
+    expiresAt           DateTime?         @db.Timestamptz(3)
+
+    seat Seat @relation(fields: [seatId], references: [id])
+    user User @relation(fields: [userId], references: [id])
+    // No @unique on seatId: failed-payment pending rows must not block retries.
+    // Final-winner invariant enforced by Seat.status='reserved' under FOR UPDATE.
+
+    @@index([seatId, status])
+}
+
+model ProcessedEvent {
+    eventId     String   @id
+    type        String
+    processedAt DateTime @default(now())
+}
